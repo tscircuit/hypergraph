@@ -13,22 +13,33 @@ export const applyTransformToGraph = (
   matrix: Matrix,
 ): JumperGraph => {
   const transformedRegions = graph.regions.map((region): JRegion => {
-    const { bounds, center, ...rest } = region.d
+    const {
+      bounds,
+      center,
+      polygon,
+      polygonPerimeterCache: _polygonPerimeterCache,
+      ...rest
+    } = region.d
 
-    // Transform all four corners of the bounds
-    const corners = [
-      { x: bounds.minX, y: bounds.minY },
-      { x: bounds.maxX, y: bounds.minY },
-      { x: bounds.minX, y: bounds.maxY },
-      { x: bounds.maxX, y: bounds.maxY },
-    ].map((corner) => applyToPoint(matrix, corner))
+    const transformedPolygon = polygon?.map((pt) => applyToPoint(matrix, pt))
 
-    // Calculate new bounds from transformed corners
+    // Calculate new bounds from transformed polygon vertices when present,
+    // otherwise from the four corners of the original bounds.
+    const boundaryPoints =
+      transformedPolygon && transformedPolygon.length > 0
+        ? transformedPolygon
+        : [
+            { x: bounds.minX, y: bounds.minY },
+            { x: bounds.maxX, y: bounds.minY },
+            { x: bounds.minX, y: bounds.maxY },
+            { x: bounds.maxX, y: bounds.maxY },
+          ].map((corner) => applyToPoint(matrix, corner))
+
     const newBounds = {
-      minX: Math.min(...corners.map((c) => c.x)),
-      maxX: Math.max(...corners.map((c) => c.x)),
-      minY: Math.min(...corners.map((c) => c.y)),
-      maxY: Math.max(...corners.map((c) => c.y)),
+      minX: Math.min(...boundaryPoints.map((c) => c.x)),
+      maxX: Math.max(...boundaryPoints.map((c) => c.x)),
+      minY: Math.min(...boundaryPoints.map((c) => c.y)),
+      maxY: Math.max(...boundaryPoints.map((c) => c.y)),
     }
 
     // Transform the center point
@@ -40,6 +51,7 @@ export const applyTransformToGraph = (
       ports: [],
       d: {
         ...rest,
+        ...(transformedPolygon ? { polygon: transformedPolygon } : {}),
         bounds: newBounds,
         center: newCenter,
       },
@@ -57,9 +69,10 @@ export const applyTransformToGraph = (
     const newPosition = applyToPoint(matrix, port.d)
     const newRegion1 = regionMap.get(port.region1 as JRegion)!
     const newRegion2 = regionMap.get(port.region2 as JRegion)!
+    const { region1T: _region1T, region2T: _region2T, ...portRest } = port
 
     const newPort: JPort = {
-      ...port,
+      ...portRest,
       region1: newRegion1,
       region2: newRegion2,
       d: newPosition,
