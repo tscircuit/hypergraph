@@ -201,8 +201,8 @@ export class Topology {
         this.regions.has(port.region1Id) &&
         this.regions.has(port.region2Id)
       ) {
-        const region1 = this.resolveRegion(port.region1Id)
-        const region2 = this.resolveRegion(port.region2Id)
+        const region1 = this.resolveRegion({ id: port.region1Id })
+        const region2 = this.resolveRegion({ id: port.region2Id })
 
         const onBoundary1 = pointOnBoundary(
           { x: port.x, y: port.y },
@@ -350,26 +350,24 @@ export class Topology {
       regionIdMap.set(region.regionId, newId)
 
       const builder = new RegionBuilder(newId)
-      const transformedBounds = {
-        minX: Math.min(
-          transform({ x: region.d.bounds.minX, y: region.d.bounds.minY }).x,
-          transform({ x: region.d.bounds.maxX, y: region.d.bounds.maxY }).x,
-        ),
-        maxX: Math.max(
-          transform({ x: region.d.bounds.minX, y: region.d.bounds.minY }).x,
-          transform({ x: region.d.bounds.maxX, y: region.d.bounds.maxY }).x,
-        ),
-        minY: Math.min(
-          transform({ x: region.d.bounds.minX, y: region.d.bounds.minY }).y,
-          transform({ x: region.d.bounds.maxX, y: region.d.bounds.maxY }).y,
-        ),
-        maxY: Math.max(
-          transform({ x: region.d.bounds.minX, y: region.d.bounds.minY }).y,
-          transform({ x: region.d.bounds.maxX, y: region.d.bounds.maxY }).y,
-        ),
-      }
+      if (region.d.polygon && region.d.polygon.length >= 3) {
+        builder.polygon(region.d.polygon.map(transform))
+      } else {
+        const corners = [
+          transform({ x: region.d.bounds.minX, y: region.d.bounds.minY }),
+          transform({ x: region.d.bounds.maxX, y: region.d.bounds.minY }),
+          transform({ x: region.d.bounds.minX, y: region.d.bounds.maxY }),
+          transform({ x: region.d.bounds.maxX, y: region.d.bounds.maxY }),
+        ]
+        const transformedBounds = {
+          minX: Math.min(...corners.map((c) => c.x)),
+          maxX: Math.max(...corners.map((c) => c.x)),
+          minY: Math.min(...corners.map((c) => c.y)),
+          maxY: Math.max(...corners.map((c) => c.y)),
+        }
 
-      builder.rect(transformedBounds)
+        builder.rect(transformedBounds)
+      }
 
       if (region.d.isPad) builder.pad()
       if (region.d.isThroughJumper) builder.throughJumper()
@@ -379,6 +377,7 @@ export class Topology {
       const {
         bounds,
         center,
+        polygon,
         isPad,
         isThroughJumper,
         isConnectionRegion,

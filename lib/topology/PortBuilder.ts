@@ -14,8 +14,8 @@ type AddPortFn = (port: PortData) => void
 
 export class PortBuilder {
   private portId: string
-  private region1Id: string | null = null
-  private region2Id: string | null = null
+  private region1Ref: RegionRef | string | null = null
+  private region2Ref: RegionRef | string | null = null
   private position: { x: number; y: number } | null = null
   private tValue: number | null = null
   private resolveRegionFn: ResolveRegionFn
@@ -40,8 +40,8 @@ export class PortBuilder {
   }
 
   between(a: RegionRef | string, b: RegionRef | string): this {
-    this.region1Id = typeof a === "string" ? a : a.id
-    this.region2Id = typeof b === "string" ? b : b.id
+    this.region1Ref = a
+    this.region2Ref = b
     return this
   }
 
@@ -63,7 +63,7 @@ export class PortBuilder {
   }
 
   done(): void {
-    if (!this.region1Id || !this.region2Id) {
+    if (!this.region1Ref || !this.region2Ref) {
       throw new TopologyError(
         `Port "${this.portId}" must be between two regions`,
         {
@@ -72,8 +72,8 @@ export class PortBuilder {
       )
     }
 
-    const region1 = this.resolveRegionFn(this.region1Id)
-    const region2 = this.resolveRegionFn(this.region2Id)
+    const region1 = this.resolveRegionFn(this.region1Ref)
+    const region2 = this.resolveRegionFn(this.region2Ref)
 
     let finalPosition: { x: number; y: number }
 
@@ -105,8 +105,8 @@ export class PortBuilder {
         const boundary = findSharedBoundary(
           region1.bounds,
           region2.bounds,
-          this.region1Id,
-          this.region2Id,
+          region1.id,
+          region2.id,
           this.tolerance,
         )
         finalPosition = computePortPositionOnBoundary(boundary, t)
@@ -127,8 +127,8 @@ export class PortBuilder {
 
     this.addPortFn({
       id: this.portId,
-      region1Id: this.region1Id,
-      region2Id: this.region2Id,
+      region1Id: region1.id,
+      region2Id: region2.id,
       x: finalPosition.x,
       y: finalPosition.y,
     })
